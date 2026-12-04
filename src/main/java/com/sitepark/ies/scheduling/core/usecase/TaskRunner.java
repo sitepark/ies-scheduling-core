@@ -1,6 +1,7 @@
 package com.sitepark.ies.scheduling.core.usecase;
 
 import com.sitepark.ies.scheduling.core.api.RunCause;
+import com.sitepark.ies.scheduling.core.api.RunMode;
 import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
 import com.sitepark.ies.scheduling.core.api.TaskResult;
 import com.sitepark.ies.scheduling.core.api.TaskRunContext;
@@ -9,6 +10,7 @@ import com.sitepark.ies.scheduling.core.domain.entity.TaskRun;
 import com.sitepark.ies.scheduling.core.domain.value.Misfire;
 import com.sitepark.ies.scheduling.core.domain.value.TaskResultStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
+import com.sitepark.ies.scheduling.core.port.BackgroundTaskRunner;
 import com.sitepark.ies.scheduling.core.port.NextRunCalculator;
 import com.sitepark.ies.scheduling.core.port.ScheduledTaskRepository;
 import com.sitepark.ies.scheduling.core.port.TaskRunHistory;
@@ -38,7 +40,8 @@ import org.jspecify.annotations.Nullable;
 @SuppressWarnings({
   "PMD.AvoidCatchingGenericException",
   "PMD.TooManyMethods",
-  "PMD.DoNotUseThreads"
+  "PMD.DoNotUseThreads",
+  "PMD.CouplingBetweenObjects"
 })
 public final class TaskRunner {
 
@@ -54,6 +57,7 @@ public final class TaskRunner {
   private final TaskTypeRegistry types;
   private final NextRunCalculator nextRunCalculator;
   private final TaskRunHistory history;
+  private final BackgroundTaskRunner background;
   private final Clock clock;
 
   /** The tokens of the claims with running tasks, and how many of their tasks still run. */
@@ -68,11 +72,13 @@ public final class TaskRunner {
       TaskTypeRegistry types,
       NextRunCalculator nextRunCalculator,
       TaskRunHistory history,
+      BackgroundTaskRunner background,
       Clock clock) {
     this.repository = repository;
     this.types = types;
     this.nextRunCalculator = nextRunCalculator;
     this.history = history;
+    this.background = background;
     this.clock = clock;
   }
 
@@ -150,7 +156,7 @@ public final class TaskRunner {
     Instant start = run.startedAt();
     TaskResult result;
     try {
-      result = this.runType(task, cause, planned, canceled);
+      result = this.runType(task, run, cause, planned, canceled);
     } finally {
       this.cancelFlags.remove(run.runId());
     }
@@ -206,7 +212,7 @@ public final class TaskRunner {
   }
 
   private TaskResult runType(
-      ScheduledTask task, RunCause cause, Instant planned, AtomicBoolean canceled) {
+      ScheduledTask task, TaskRun run, RunCause cause, Instant planned, AtomicBoolean canceled) {
     String id = task.id().orElseThrow();
     String typeId = task.type();
     Optional<ScheduledTaskType> type = this.types.get(typeId);
@@ -214,9 +220,17 @@ public final class TaskRunner {
       LOGGER.warn("task {} has the unknown type {}", id, typeId);
       return TaskResult.failed("unknown task type " + typeId);
     }
+    RunContext context =
+        new RunContext(id, task.name(), task.parameters(), cause, planned, canceled);
     try {
-      return type.get()
-          .run(new RunContext(id, task.name(), task.parameters(), cause, planned, canceled));
+      if (type.get().runMode() == RunMode.BACKGROUND) {
+        return this.background.run(
+            run,
+            type.get(),
+            context,
+            executionId -> this.history.attached(run.runId(), executionId));
+      }
+      return type.get().run(context);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return failed(id, e);

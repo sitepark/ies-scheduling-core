@@ -27,17 +27,51 @@ class TaskRunTest {
             null,
             RunState.RUNNING,
             Map.of(),
+            null,
             null);
 
     assertThat(run.finishedAtIfAny()).as("no end").isEmpty();
     assertThat(run.errorIfAny()).as("no error").isEmpty();
+    assertThat(run.executionIdIfAny()).as("no background execution").isEmpty();
+  }
+
+  @Test
+  void aRunInTheBackgroundKnowsItsExecution() {
+    TaskRun run =
+        new TaskRun(
+                "r",
+                "7",
+                "t",
+                "n",
+                RunCause.SCHEDULE,
+                null,
+                NOW,
+                null,
+                RunState.RUNNING,
+                Map.of(),
+                null,
+                null)
+            .withExecutionId("e1");
+
+    assertThat(run.executionIdIfAny()).as("id of the background execution").contains("e1");
   }
 
   @Test
   void aFailedRunHasItsEndAndError() {
     TaskRun run =
         new TaskRun(
-            "r", "7", "t", "n", RunCause.MANUAL, "5", NOW, NOW, RunState.FAILED, Map.of(), "boom");
+            "r",
+            "7",
+            "t",
+            "n",
+            RunCause.MANUAL,
+            "5",
+            NOW,
+            NOW,
+            RunState.FAILED,
+            Map.of(),
+            "boom",
+            null);
 
     assertThat(run.finishedAtIfAny()).as("end").contains(NOW);
     assertThat(run.errorIfAny()).as("error").contains("boom");

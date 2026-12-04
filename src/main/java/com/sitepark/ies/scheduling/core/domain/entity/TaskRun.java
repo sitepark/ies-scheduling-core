@@ -23,6 +23,9 @@ import org.jspecify.annotations.Nullable;
  * @param state the state of the run
  * @param summary the key values the task type reported
  * @param error the reason of a failure or of a skip
+ * @param executionId the id of the background execution of a run in the {@link
+ *     com.sitepark.ies.scheduling.core.api.RunMode#BACKGROUND}, by which the administration shows
+ *     its progress; {@code null} for the other runs and before the execution started
  */
 public record TaskRun(
     String runId,
@@ -35,7 +38,8 @@ public record TaskRun(
     @Nullable Instant finishedAt,
     RunState state,
     Map<String, String> summary,
-    @Nullable String error) {
+    @Nullable String error,
+    @Nullable String executionId) {
 
   public TaskRun {
     Objects.requireNonNull(runId, "runId is null");
@@ -61,5 +65,28 @@ public record TaskRun(
   /** The reason of a failure or of a skip. */
   public Optional<String> errorIfAny() {
     return Optional.ofNullable(this.error);
+  }
+
+  /** The id of the background execution of the run. */
+  public Optional<String> executionIdIfAny() {
+    return Optional.ofNullable(this.executionId);
+  }
+
+  /** The run with the id of its background execution. */
+  public TaskRun withExecutionId(String executionId) {
+    Objects.requireNonNull(executionId, "executionId is null");
+    return new TaskRun(
+        this.runId,
+        this.taskId,
+        this.type,
+        this.name,
+        this.cause,
+        this.startedBy,
+        this.startedAt,
+        this.finishedAt,
+        this.state,
+        this.summary,
+        this.error,
+        executionId);
   }
 }
