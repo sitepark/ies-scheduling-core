@@ -2,6 +2,7 @@ package com.sitepark.ies.scheduling.core.usecase;
 
 import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
 import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,7 +12,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The task types the scheduling knows: those of the system, given at the start, and those that
  * extensions register while they run.
+ *
+ * <p>It must exist once per instance.
  */
+@Singleton
 public final class TaskTypeRegistry {
 
   private final Map<String, ScheduledTaskType> types = new ConcurrentHashMap<>();

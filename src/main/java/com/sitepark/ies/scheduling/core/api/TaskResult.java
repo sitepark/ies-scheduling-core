@@ -17,7 +17,9 @@ public record TaskResult(Status status, Map<String, String> summary, @Nullable S
   /** Whether the run did its work. */
   public enum Status {
     DONE,
-    FAILED
+    FAILED,
+    /** The run noticed {@link TaskRunContext#isCanceled()} and stopped before it was done. */
+    CANCELED
   }
 
   public TaskResult {
@@ -33,6 +35,11 @@ public record TaskResult(Status status, Map<String, String> summary, @Nullable S
   /** A run that failed. */
   public static TaskResult failed(String error) {
     return new TaskResult(Status.FAILED, Map.of(), error);
+  }
+
+  /** A run that stopped because it was canceled. */
+  public static TaskResult canceled(Map<String, String> summary) {
+    return new TaskResult(Status.CANCELED, summary, null);
   }
 
   /** The reason of a failure. */

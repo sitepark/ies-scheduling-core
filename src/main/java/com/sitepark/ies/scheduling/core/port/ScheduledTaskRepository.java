@@ -1,6 +1,8 @@
 package com.sitepark.ies.scheduling.core.port;
 
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
+import com.sitepark.ies.scheduling.core.domain.value.ScheduledTaskFilter;
+import com.sitepark.ies.scheduling.core.domain.value.ScheduledTaskQuery;
 import com.sitepark.ies.scheduling.core.domain.value.TaskResultStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskSubject;
 import java.time.Instant;
@@ -10,6 +12,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** The stored tasks. */
+@SuppressWarnings("PMD.TooManyMethods")
 public interface ScheduledTaskRepository {
 
   /**
@@ -35,6 +38,12 @@ public interface ScheduledTaskRepository {
   /** All tasks, ordered by id. */
   List<ScheduledTask> getAll();
 
+  /** The tasks of a page, in the order of the query. */
+  List<ScheduledTask> find(ScheduledTaskQuery query);
+
+  /** The number of the tasks that match the filter, all tasks for {@code null}. */
+  long count(@Nullable ScheduledTaskFilter filter);
+
   /** Removes a task. */
   void remove(String id);
 
@@ -48,6 +57,14 @@ public interface ScheduledTaskRepository {
    * @return the number of claimed tasks
    */
   int claimDue(Instant now, String token, int limit);
+
+  /**
+   * Claims one task for a run by hand: it must be pending, whether it is enabled or not. It
+   * becomes running and gets the token and a heartbeat.
+   *
+   * @return whether the task was claimed, {@code false} if it is not pending (e.g. running)
+   */
+  boolean claim(String id, String token, Instant now);
 
   /** The tasks claimed with a token. */
   List<ScheduledTask> getClaimed(String token);

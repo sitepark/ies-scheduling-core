@@ -26,18 +26,14 @@ import com.sitepark.ies.scheduling.core.domain.value.TaskStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
 import com.sitepark.ies.scheduling.core.port.NextRunCalculator;
 import com.sitepark.ies.scheduling.core.port.ScheduledTaskRepository;
-import com.sitepark.ies.scheduling.core.port.TaskRunHistory;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Executor;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,8 +45,7 @@ import org.junit.jupiter.api.Test;
   "PMD.ExcessiveImports",
   "PMD.LawOfDemeter",
   "PMD.DoNotUseThreads",
-  "PMD.ControlFlowInTest",
-  "PMD.AvoidFieldNameMatchingMethodName"
+  "PMD.ControlFlowInTest"
 })
 class ExecuteDueTasksTest {
 
@@ -77,9 +72,12 @@ class ExecuteDueTasksTest {
     this.execute =
         new ExecuteDueTasks(
             this.repository,
-            new TaskTypeRegistry(Set.of(this.type)),
-            this.nextRunCalculator,
-            this.history,
+            new TaskRunner(
+                this.repository,
+                new TaskTypeRegistry(Set.of(this.type)),
+                this.nextRunCalculator,
+                this.history,
+                this.clock),
             this.clock);
     when(this.nextRunCalculator.next(eq(EVERY_TEN_MINUTES), any())).thenReturn(Optional.of(NEXT));
   }
@@ -137,6 +135,24 @@ class ExecuteDueTasksTest {
         .extracting(TaskRun::state)
         .containsExactly(RunState.DONE);
     assertThat(this.execute.running()).as("nothing runs any more").isZero();
+  }
+
+  @Test
+  void aTaskChangedWhileItRanFollowsItsNewTrigger() {
+    ScheduledTask running = cron(NOW.minusSeconds(5), Misfire.SKIP);
+    Instant changed = NOW.plus(Duration.ofHours(3));
+    this.claim(running);
+    when(this.repository.get("8"))
+        .thenReturn(
+            Optional.of(
+                running.toBuilder()
+                    .trigger(new TaskTrigger.Once(changed))
+                    .nextRun(changed)
+                    .build()));
+
+    this.execute.execute(DIRECT);
+
+    verify(this.repository).reschedule("8", changed, TaskResultStatus.DONE, NOW, null);
   }
 
   @Test
@@ -348,88 +364,6 @@ class ExecuteDueTasksTest {
         throw this.failure;
       }
       return this.result;
-    }
-  }
-
-  /** A history that keeps everything. */
-  private static final class RecordingHistory implements TaskRunHistory {
-
-    private final List<TaskRun> runs = new ArrayList<>();
-    private final List<String> skipped = new ArrayList<>();
-
-    @Override
-    public TaskRun started(ScheduledTask task, RunCause cause, Instant at) {
-      return new TaskRun(
-          UUID.randomUUID().toString(),
-          task.id().orElseThrow(),
-          task.type(),
-          task.name(),
-          cause,
-          at,
-          null,
-          RunState.RUNNING,
-          Map.of(),
-          null);
-    }
-
-    @Override
-    public void finished(TaskRun run, TaskResult result, Instant at) {
-      this.runs.add(
-          new TaskRun(
-              run.runId(),
-              run.taskId(),
-              run.type(),
-              run.name(),
-              run.cause(),
-              run.startedAt(),
-              at,
-              result.status() == TaskResult.Status.DONE ? RunState.DONE : RunState.FAILED,
-              result.summary(),
-              result.error()));
-    }
-
-    @Override
-    public void skipped(ScheduledTask task, String reason, Instant at) {
-      this.skipped.add(reason.startsWith("missed") ? "missed" : reason);
-    }
-
-    @Override
-    public List<TaskRun> recent(int limit) {
-      return List.copyOf(this.runs);
-    }
-
-    @Override
-    public List<TaskRun> running() {
-      return List.of();
-    }
-  }
-
-  /** A clock that the test moves on. */
-  private static final class MutableClock extends Clock {
-
-    private Instant now;
-
-    MutableClock(Instant now) {
-      this.now = now;
-    }
-
-    void advance(Duration duration) {
-      this.now = this.now.plus(duration);
-    }
-
-    @Override
-    public ZoneId getZone() {
-      return ZoneOffset.UTC;
-    }
-
-    @Override
-    public Clock withZone(ZoneId zone) {
-      return this;
-    }
-
-    @Override
-    public Instant instant() {
-      return this.now;
     }
   }
 }
