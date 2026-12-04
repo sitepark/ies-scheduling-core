@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param type the type of the task
  * @param name the name of the task
  * @param cause why the task ran
+ * @param startedBy the user that started the run by hand, {@code null} for the others
  * @param startedAt when the run started, or when the point in time was skipped
  * @param finishedAt when the run ended, {@code null} while it runs
  * @param state the state of the run
@@ -29,6 +30,7 @@ public record TaskRun(
     String type,
     String name,
     RunCause cause,
+    @Nullable String startedBy,
     Instant startedAt,
     @Nullable Instant finishedAt,
     RunState state,
@@ -49,6 +51,11 @@ public record TaskRun(
   /** When the run ended. */
   public Optional<Instant> finishedAtIfAny() {
     return Optional.ofNullable(this.finishedAt);
+  }
+
+  /** The user that started the run by hand. */
+  public Optional<String> startedByIfAny() {
+    return Optional.ofNullable(this.startedBy);
   }
 
   /** The reason of a failure or of a skip. */

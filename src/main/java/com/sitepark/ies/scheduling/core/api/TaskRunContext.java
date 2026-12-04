@@ -20,4 +20,12 @@ public interface TaskRunContext {
 
   /** The point in time the run was planned for. */
   Instant scheduledFor();
+
+  /**
+   * Whether someone asked to cancel the run. A long run checks this now and then and returns
+   * {@link TaskResult#canceled(Map)}; a run that never checks it cannot be canceled.
+   */
+  default boolean isCanceled() {
+    return false;
+  }
 }
