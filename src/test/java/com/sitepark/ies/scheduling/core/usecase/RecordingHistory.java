@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 /** A history that keeps everything. */
@@ -20,6 +21,7 @@ final class RecordingHistory implements TaskRunHistory {
 
   final List<TaskRun> runs = new ArrayList<>();
   final List<String> skipped = new ArrayList<>();
+  final Map<String, String> executions = new ConcurrentHashMap<>();
 
   private String lastStartedId;
 
@@ -42,6 +44,7 @@ final class RecordingHistory implements TaskRunHistory {
         null,
         RunState.RUNNING,
         Map.of(),
+        null,
         null);
   }
 
@@ -63,7 +66,13 @@ final class RecordingHistory implements TaskRunHistory {
               case CANCELED -> RunState.CANCELED;
             },
             result.summary(),
-            result.error()));
+            result.error(),
+            this.executions.get(run.runId())));
+  }
+
+  @Override
+  public void attached(String runId, String executionId) {
+    this.executions.put(runId, executionId);
   }
 
   @Override

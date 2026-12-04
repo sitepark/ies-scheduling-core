@@ -19,6 +19,12 @@ public interface TaskRunHistory {
    */
   TaskRun started(ScheduledTask task, RunCause cause, @Nullable String startedBy, Instant at);
 
+  /**
+   * Notes the background execution of a running run, by which the administration shows its
+   * progress. The run keeps it when it ends.
+   */
+  void attached(String runId, String executionId);
+
   /** Notes that a run ended. */
   void finished(TaskRun run, TaskResult result, Instant at);
 

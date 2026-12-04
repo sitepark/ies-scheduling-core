@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.scheduling.core.api.RunCause;
+import com.sitepark.ies.scheduling.core.api.RunMode;
 import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
 import com.sitepark.ies.scheduling.core.api.TaskResult;
 import com.sitepark.ies.scheduling.core.api.TaskRunContext;
@@ -59,6 +60,7 @@ class RunScheduledTaskTest {
   private CurrentUser currentUser;
   private ScheduledTaskType type;
   private ContextRecorder contexts;
+  private final RecordingBackground background = new RecordingBackground();
 
   @BeforeEach
   void setUp() {
@@ -79,6 +81,7 @@ class RunScheduledTaskTest {
         new TaskTypeRegistry(Set.of(this.type)),
         Fixtures.calculator(),
         this.history,
+        this.background,
         this.clock);
   }
 
@@ -196,6 +199,46 @@ class RunScheduledTaskTest {
   }
 
   @Test
+  void aTypeOfTheBackgroundRunsAsBackgroundExecution() {
+    this.stored(Fixtures.task("7", "recorder", CRON).nextRun(NEXT.plusSeconds(600)).build());
+    this.contexts.mode = RunMode.BACKGROUND;
+
+    this.newRun().execute("7");
+    this.jobs.get(0).run();
+
+    assertThat(this.background.runIds)
+        .as("run handed to the background")
+        .containsExactly(this.history.lastStartedId());
+    assertThat(this.history.runs.get(0).executionId())
+        .as("the run keeps the id of its background execution")
+        .isEqualTo(RecordingBackground.EXECUTION);
+  }
+
+  @Test
+  void anInlineTypeRunsWithoutBackgroundExecution() {
+    this.stored(Fixtures.task("7", "recorder", CRON).nextRun(NEXT.plusSeconds(600)).build());
+
+    this.newRun().execute("7");
+    this.jobs.get(0).run();
+
+    assertThat(this.background.runIds).as("nothing handed to the background").isEmpty();
+    assertThat(this.history.runs.get(0).executionId()).as("no background execution").isNull();
+  }
+
+  @Test
+  void aRunInTheBackgroundCanBeCanceledByTheScheduling() {
+    this.stored(Fixtures.task("7", "recorder", CRON).nextRun(NEXT.plusSeconds(600)).build());
+    this.contexts.mode = RunMode.BACKGROUND;
+    this.contexts.cancelDuringRun = new CancelTaskRun(this.runner, this.access);
+    this.contexts.history = this.history;
+
+    this.newRun().execute("7");
+    this.jobs.get(0).run();
+
+    assertThat(this.history.runs.get(0).state()).as("history").isEqualTo(RunState.CANCELED);
+  }
+
+  @Test
   void anUnknownRunCannotBeCanceled() {
     CancelTaskRun cancel = new CancelTaskRun(this.runner, this.access);
 
@@ -215,10 +258,16 @@ class RunScheduledTaskTest {
     private final List<TaskRunContext> contexts = new ArrayList<>();
     private CancelTaskRun cancelDuringRun;
     private RecordingHistory history;
+    private RunMode mode = RunMode.INLINE;
 
     @Override
     public String id() {
       return "recorder";
+    }
+
+    @Override
+    public RunMode runMode() {
+      return this.mode;
     }
 
     @Override

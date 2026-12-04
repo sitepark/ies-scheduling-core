@@ -77,6 +77,7 @@ class ExecuteDueTasksTest {
                 new TaskTypeRegistry(Set.of(this.type)),
                 this.nextRunCalculator,
                 this.history,
+                new RecordingBackground(),
                 this.clock),
             this.clock);
     when(this.nextRunCalculator.next(eq(EVERY_TEN_MINUTES), any())).thenReturn(Optional.of(NEXT));
