@@ -1,0 +1,27 @@
+package com.sitepark.ies.scheduling.core.port;
+
+import com.sitepark.ies.scheduling.core.api.RunCause;
+import com.sitepark.ies.scheduling.core.api.TaskResult;
+import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
+import com.sitepark.ies.scheduling.core.domain.entity.TaskRun;
+import java.time.Instant;
+import java.util.List;
+
+/** The runs of the tasks: the running ones and a bounded list of the recent ones, in memory. */
+public interface TaskRunHistory {
+
+  /** Notes that a run of the task started. */
+  TaskRun started(ScheduledTask task, RunCause cause, Instant at);
+
+  /** Notes that a run ended. */
+  void finished(TaskRun run, TaskResult result, Instant at);
+
+  /** Notes that a point in time of the task passed without a run. */
+  void skipped(ScheduledTask task, String reason, Instant at);
+
+  /** The runs that ended or were skipped, the latest first. */
+  List<TaskRun> recent(int limit);
+
+  /** The runs that are still busy, the earliest first. */
+  List<TaskRun> running();
+}
