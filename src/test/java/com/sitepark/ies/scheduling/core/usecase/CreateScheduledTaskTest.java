@@ -13,11 +13,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sitepark.ies.scheduling.core.api.TaskParameter;
+import com.sitepark.ies.scheduling.core.api.TaskParameterType;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.exception.EntryActionReadOnlyException;
 import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskException;
+import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskParametersException;
+import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskParametersException.ParameterError;
 import com.sitepark.ies.scheduling.core.domain.exception.InvalidTriggerException;
 import com.sitepark.ies.scheduling.core.domain.exception.TaskTypeNotFoundException;
+import com.sitepark.ies.scheduling.core.domain.exception.TaskTypeSingletonException;
 import com.sitepark.ies.scheduling.core.domain.value.TaskStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
 import com.sitepark.ies.scheduling.core.port.AccessControl;
@@ -26,6 +31,8 @@ import com.sitepark.ies.scheduling.core.port.ScheduledTaskRepository;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,7 +63,18 @@ class CreateScheduledTaskTest {
   private CreateScheduledTask newCreate() {
     TaskPreparer preparer =
         new TaskPreparer(
-            Fixtures.calculator(), new TaskTypeRegistry(Set.of(Fixtures.type("import"))));
+            Fixtures.calculator(),
+            new TaskTypeRegistry(
+                Set.of(
+                    Fixtures.type("import"),
+                    Fixtures.type(
+                        "export",
+                        List.of(
+                            TaskParameter.required("target", TaskParameterType.STRING, "Target"),
+                            TaskParameter.withDefault(
+                                "limit", TaskParameterType.INT, 100, "Limit")),
+                        false,
+                        null))));
     return new CreateScheduledTask(
         this.repository, preparer, this.access, this.currentUser, Clock.fixed(NOW, ZoneOffset.UTC));
   }
@@ -137,5 +155,57 @@ class CreateScheduledTaskTest {
         Fixtures.task("1", "import", new TaskTrigger.Cron(Fixtures.BAD, CRON.zone())).build();
 
     assertThatThrownBy(() -> this.create.execute(task)).isInstanceOf(InvalidTriggerException.class);
+  }
+
+  @Test
+  void aSecondTaskOfASingletonTypeIsRefused() {
+    when(this.repository.getByType("import"))
+        .thenReturn(List.of(Fixtures.task("3", "import", CRON).build()));
+    ScheduledTask task = Fixtures.task("1", "import", CRON).build();
+
+    assertThatThrownBy(() -> this.create.execute(task))
+        .isInstanceOf(TaskTypeSingletonException.class);
+    verify(this.repository, never()).create(org.mockito.ArgumentMatchers.any());
+  }
+
+  @Test
+  void aTypeThatIsNoSingletonHasMoreTasks() {
+    when(this.repository.getByType("export"))
+        .thenReturn(List.of(Fixtures.task("3", "export", CRON).build()));
+    ScheduledTask task =
+        Fixtures.task("1", "export", CRON).parameters(Map.of("target", "a")).build();
+
+    this.create.execute(task);
+
+    verify(this.repository).create(org.mockito.ArgumentMatchers.any());
+  }
+
+  @Test
+  void theParametersGetTheirDefaults() {
+    this.create.execute(
+        Fixtures.task("1", "export", CRON).parameters(Map.of("target", "a")).build());
+
+    ArgumentCaptor<ScheduledTask> stored = forClass(ScheduledTask.class);
+    verify(this.repository).create(stored.capture());
+    assertThat(stored.getValue().parameters())
+        .as("with default")
+        .isEqualTo(Map.of("target", "a", "limit", 100));
+  }
+
+  @Test
+  void invalidParametersAreRefusedPerParameter() {
+    ScheduledTask task =
+        Fixtures.task("1", "export", CRON).parameters(Map.of("limit", "x", "other", 1)).build();
+
+    assertThatThrownBy(() -> this.create.execute(task))
+        .isInstanceOfSatisfying(
+            InvalidTaskParametersException.class,
+            e ->
+                assertThat(e.getErrors())
+                    .as("errors")
+                    .containsExactly(
+                        new ParameterError("other", "unknown"),
+                        new ParameterError("target", "required"),
+                        new ParameterError("limit", "not a whole number")));
   }
 }

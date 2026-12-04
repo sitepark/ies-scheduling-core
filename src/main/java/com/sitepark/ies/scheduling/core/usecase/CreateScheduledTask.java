@@ -3,6 +3,8 @@ package com.sitepark.ies.scheduling.core.usecase;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.exception.EntryActionReadOnlyException;
 import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskException;
+import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskParametersException;
+import com.sitepark.ies.scheduling.core.domain.exception.TaskTypeSingletonException;
 import com.sitepark.ies.scheduling.core.domain.value.TaskStatus;
 import com.sitepark.ies.scheduling.core.port.AccessControl;
 import com.sitepark.ies.scheduling.core.port.CurrentUser;
@@ -42,6 +44,8 @@ public final class CreateScheduledTask {
    * @throws AccessDeniedException if the user may not manage tasks
    * @throws InvalidTaskException if the task has a key (only the system sets keys) or a blank name
    * @throws EntryActionReadOnlyException for an entry action
+   * @throws InvalidTaskParametersException if the parameters do not match those of the type
+   * @throws TaskTypeSingletonException if the type has one task at most and it exists
    */
   public String execute(ScheduledTask task) {
     if (!this.access.isTaskManageable()) {
@@ -51,9 +55,13 @@ public final class CreateScheduledTask {
       throw new InvalidTaskException("only the system sets the key of a task");
     }
     this.preparer.requireNotEntryAction(task);
-    this.preparer.validate(task);
+    ScheduledTask valid = this.preparer.validate(task);
+    if (this.preparer.type(task.type()).singleton()
+        && !this.repository.getByType(task.type()).isEmpty()) {
+      throw new TaskTypeSingletonException(task.type());
+    }
     ScheduledTask created =
-        task.toBuilder()
+        valid.toBuilder()
             .id(null)
             .status(TaskStatus.PENDING)
             .createdBy(this.currentUser.userId().orElse(null))

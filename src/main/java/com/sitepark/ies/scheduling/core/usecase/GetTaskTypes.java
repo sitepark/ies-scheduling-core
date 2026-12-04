@@ -1,6 +1,6 @@
 package com.sitepark.ies.scheduling.core.usecase;
 
-import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
+import com.sitepark.ies.scheduling.core.domain.value.RegisteredTaskType;
 import com.sitepark.ies.scheduling.core.port.AccessControl;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import jakarta.inject.Inject;
@@ -19,14 +19,14 @@ public final class GetTaskTypes {
   }
 
   /**
-   * The ids of the registered types, ordered.
+   * The registered types with where they come from, ordered by id.
    *
    * @throws AccessDeniedException if the user may not see tasks
    */
-  public List<String> execute() {
+  public List<RegisteredTaskType> execute() {
     if (!this.access.isTaskViewable()) {
       throw new AccessDeniedException("viewing tasks is not allowed");
     }
-    return this.types.getAll().stream().map(ScheduledTaskType::id).toList();
+    return this.types.getAll();
   }
 }

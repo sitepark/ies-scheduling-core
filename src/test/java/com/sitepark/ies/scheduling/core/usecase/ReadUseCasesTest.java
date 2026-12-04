@@ -3,6 +3,7 @@ package com.sitepark.ies.scheduling.core.usecase;
 import static com.sitepark.ies.scheduling.core.usecase.Fixtures.CRON;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,10 +11,12 @@ import static org.mockito.Mockito.when;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.entity.TaskRun;
 import com.sitepark.ies.scheduling.core.domain.exception.TaskNotFoundException;
+import com.sitepark.ies.scheduling.core.domain.value.RegisteredTaskType;
 import com.sitepark.ies.scheduling.core.domain.value.ScheduledTaskFilter;
 import com.sitepark.ies.scheduling.core.domain.value.ScheduledTaskPage;
 import com.sitepark.ies.scheduling.core.domain.value.ScheduledTaskQuery;
 import com.sitepark.ies.scheduling.core.domain.value.ScheduledTaskSort;
+import com.sitepark.ies.scheduling.core.domain.value.TaskOrigin;
 import com.sitepark.ies.scheduling.core.domain.value.TaskRunQuery;
 import com.sitepark.ies.scheduling.core.port.AccessControl;
 import com.sitepark.ies.scheduling.core.port.ScheduledTaskRepository;
@@ -105,10 +108,14 @@ class ReadUseCasesTest {
   }
 
   @Test
-  void theTypesAreListedByTheirIds() {
-    TaskTypeRegistry types = new TaskTypeRegistry(Set.of(Fixtures.type("b"), Fixtures.type("a")));
+  void theTypesAreListedByTheirIdsWithTheirOrigin() {
+    TaskTypeRegistry types = new TaskTypeRegistry(Set.of(Fixtures.type("b")));
+    types.register(Fixtures.type("a"), TaskOrigin.EXTENSION);
 
-    assertThat(new GetTaskTypes(types, this.access).execute()).as("ids").containsExactly("a", "b");
+    assertThat(new GetTaskTypes(types, this.access).execute())
+        .as("ids and origins")
+        .extracting(RegisteredTaskType::id, RegisteredTaskType::origin)
+        .containsExactly(tuple("a", TaskOrigin.EXTENSION), tuple("b", TaskOrigin.SYSTEM));
     assertThatThrownBy(() -> new GetTaskTypes(types, this.denied).execute())
         .isInstanceOf(AccessDeniedException.class);
   }
