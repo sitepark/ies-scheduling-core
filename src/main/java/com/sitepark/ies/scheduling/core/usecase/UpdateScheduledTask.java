@@ -1,6 +1,7 @@
 package com.sitepark.ies.scheduling.core.usecase;
 
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
+import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskParametersException;
 import com.sitepark.ies.scheduling.core.domain.exception.TaskNotFoundException;
 import com.sitepark.ies.scheduling.core.domain.value.TaskStatus;
 import com.sitepark.ies.scheduling.core.port.AccessControl;
@@ -39,6 +40,7 @@ public final class UpdateScheduledTask {
    * @param changes the new values
    * @throws AccessDeniedException if the user may not manage tasks
    * @throws TaskNotFoundException if there is no such task
+   * @throws InvalidTaskParametersException if the parameters do not match those of the type
    */
   public void execute(String id, ScheduledTask changes) {
     if (!this.access.isTaskManageable()) {
@@ -57,7 +59,7 @@ public final class UpdateScheduledTask {
             .misfire(changes.misfire())
             .enabled(changes.enabled())
             .build();
-    this.preparer.validate(merged);
+    merged = this.preparer.validate(merged);
     if (!task.trigger().equals(changes.trigger())) {
       Instant nextRun = this.preparer.nextRun(changes.trigger(), this.clock.instant());
       TaskStatus status =

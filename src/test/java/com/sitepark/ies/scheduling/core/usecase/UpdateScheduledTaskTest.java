@@ -14,6 +14,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sitepark.ies.scheduling.core.api.TaskParameter;
+import com.sitepark.ies.scheduling.core.api.TaskParameterType;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.exception.EntryActionReadOnlyException;
 import com.sitepark.ies.scheduling.core.domain.exception.TaskNotFoundException;
@@ -27,6 +29,7 @@ import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -53,7 +56,14 @@ class UpdateScheduledTaskTest {
   private UpdateScheduledTask newUpdate() {
     TaskPreparer preparer =
         new TaskPreparer(
-            Fixtures.calculator(), new TaskTypeRegistry(Set.of(Fixtures.type("import"))));
+            Fixtures.calculator(),
+            new TaskTypeRegistry(
+                Set.of(
+                    Fixtures.type(
+                        "import",
+                        List.of(TaskParameter.optional("a", TaskParameterType.STRING, "A")),
+                        true,
+                        null))));
     return new UpdateScheduledTask(
         this.repository, preparer, this.access, Clock.fixed(NOW, ZoneOffset.UTC));
   }

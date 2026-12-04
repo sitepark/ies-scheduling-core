@@ -1,6 +1,7 @@
 package com.sitepark.ies.scheduling.core.usecase;
 
 import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
+import com.sitepark.ies.scheduling.core.api.TaskParameter;
 import com.sitepark.ies.scheduling.core.api.TaskResult;
 import com.sitepark.ies.scheduling.core.api.TaskRunContext;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
@@ -9,8 +10,10 @@ import com.sitepark.ies.scheduling.core.port.AccessControl;
 import com.sitepark.ies.scheduling.core.port.NextRunCalculator;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.mockito.Mockito;
 
 /** Builds the tasks and fakes that the tests of the admin use cases share. */
@@ -65,6 +68,45 @@ final class Fixtures {
       @Override
       public String id() {
         return id;
+      }
+
+      @Override
+      public TaskResult run(TaskRunContext context) {
+        return TaskResult.done(Map.of());
+      }
+    };
+  }
+
+  /** A task type that does nothing, with parameters, a default schedule and singleton or not. */
+  static ScheduledTaskType type(
+      String id,
+      List<TaskParameter> parameters,
+      boolean singleton,
+      TaskTrigger.@Nullable Cron schedule) {
+    return new ScheduledTaskType() {
+      @Override
+      public String id() {
+        return id;
+      }
+
+      @Override
+      public String name() {
+        return "type " + id;
+      }
+
+      @Override
+      public List<TaskParameter> parameters() {
+        return parameters;
+      }
+
+      @Override
+      public boolean singleton() {
+        return singleton;
+      }
+
+      @Override
+      public Optional<TaskTrigger.Cron> defaultSchedule() {
+        return Optional.ofNullable(schedule);
       }
 
       @Override

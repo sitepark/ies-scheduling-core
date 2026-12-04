@@ -41,6 +41,17 @@ public final class EntryActionTaskType implements ScheduledTaskType {
   }
 
   @Override
+  public String name() {
+    return "Entry action";
+  }
+
+  /** Each entry has its own actions. */
+  @Override
+  public boolean singleton() {
+    return false;
+  }
+
+  @Override
   public TaskResult run(TaskRunContext context) throws Exception {
     ScheduledAction action =
         this.actions

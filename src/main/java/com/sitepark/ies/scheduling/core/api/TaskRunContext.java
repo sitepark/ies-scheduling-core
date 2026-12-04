@@ -2,6 +2,7 @@ package com.sitepark.ies.scheduling.core.api;
 
 import java.time.Instant;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /** What a task type gets to know about the run of a task. */
 public interface TaskRunContext {
@@ -27,5 +28,17 @@ public interface TaskRunContext {
    */
   default boolean isCanceled() {
     return false;
+  }
+
+  /**
+   * Reports the progress of the run. A type that runs in the {@link RunMode#BACKGROUND} shows it
+   * in the administration; otherwise it is ignored.
+   *
+   * @param total the number of steps, 0 if unknown
+   * @param done the number of steps done
+   * @param info what the run is doing, e.g. the current item
+   */
+  default void progress(long total, long done, @Nullable String info) {
+    // ignored unless the run shows its progress
   }
 }

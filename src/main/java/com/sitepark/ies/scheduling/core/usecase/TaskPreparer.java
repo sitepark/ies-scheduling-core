@@ -1,8 +1,10 @@
 package com.sitepark.ies.scheduling.core.usecase;
 
+import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.exception.EntryActionReadOnlyException;
 import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskException;
+import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskParametersException;
 import com.sitepark.ies.scheduling.core.domain.exception.InvalidTriggerException;
 import com.sitepark.ies.scheduling.core.domain.exception.TaskTypeNotFoundException;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
@@ -37,18 +39,32 @@ public final class TaskPreparer {
   /**
    * Checks the values a user set on a task.
    *
+   * @return the task with the defaults of the parameters it does not set
    * @throws InvalidTaskException if the name is blank
+   * @throws InvalidTaskParametersException if the parameters do not match those of the type
    * @throws TaskTypeNotFoundException if the type is not registered
    * @throws InvalidTriggerException if the cron expression is invalid
    */
-  void validate(ScheduledTask task) {
+  ScheduledTask validate(ScheduledTask task) {
     if (task.name().isBlank()) {
       throw new InvalidTaskException("the name of a task must not be blank");
     }
-    if (this.types.get(task.type()).isEmpty()) {
-      throw new TaskTypeNotFoundException("task type " + task.type() + " is not registered");
-    }
+    ScheduledTaskType type = this.type(task.type());
     this.nextRun(task.trigger(), Instant.EPOCH);
+    return task.toBuilder()
+        .parameters(ParameterCheck.check(type.parameters(), task.parameters()))
+        .build();
+  }
+
+  /**
+   * The registered type with the given id.
+   *
+   * @throws TaskTypeNotFoundException if the type is not registered
+   */
+  ScheduledTaskType type(String id) {
+    return this.types
+        .get(id)
+        .orElseThrow(() -> new TaskTypeNotFoundException("task type " + id + " is not registered"));
   }
 
   /**
