@@ -79,6 +79,15 @@ class EnsureDefaultTaskTest {
   }
 
   @Test
+  void theTaskOfAModuleIsCreatedEnabledOnRequest() {
+    this.ensure.execute(new RegisteredTaskType(CLEANUP, TaskOrigin.MODULE), true);
+
+    ArgumentCaptor<ScheduledTask> stored = forClass(ScheduledTask.class);
+    verify(this.repository).create(stored.capture());
+    assertThat(stored.getValue().enabled()).as("enabled").isTrue();
+  }
+
+  @Test
   void anExistingTaskStays() {
     when(this.repository.getByKey("system.cleanup"))
         .thenReturn(Optional.of(Fixtures.task("1", "system.cleanup", CRON).build()));

@@ -36,11 +36,23 @@ public final class EnsureDefaultTask {
   }
 
   /**
-   * Creates the task of the type if it has a default schedule and no task yet.
+   * Creates the task of the type if it has a default schedule and no task yet: enabled for a type
+   * of the system, disabled otherwise.
    *
    * @return the id of the created task, empty if none was created
    */
   public Optional<String> execute(RegisteredTaskType registered) {
+    return this.execute(registered, registered.origin() == TaskOrigin.SYSTEM);
+  }
+
+  /**
+   * Creates the task of the type if it has a default schedule and no task yet, enabled or not,
+   * e.g. enabled for a service of a module that ran by itself so far.
+   *
+   * @param enabled whether the created task is enabled
+   * @return the id of the created task, empty if none was created
+   */
+  public Optional<String> execute(RegisteredTaskType registered, boolean enabled) {
     ScheduledTaskType type = registered.type();
     Optional<TaskTrigger.Cron> schedule = type.defaultSchedule();
     if (schedule.isEmpty()
@@ -57,7 +69,7 @@ public final class EnsureDefaultTask {
                 .trigger(schedule.get())
                 .parameters(Map.of())
                 .misfire(Misfire.SKIP)
-                .enabled(registered.origin() == TaskOrigin.SYSTEM)
+                .enabled(enabled)
                 .build());
     return Optional.of(
         this.repository.create(
