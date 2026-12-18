@@ -21,6 +21,13 @@ class TaskResultTest {
   }
 
   @Test
+  void aSkippedResultHasItsReason() {
+    assertThat(TaskResult.skipped("switched off"))
+        .as("skipped with its reason")
+        .isEqualTo(new TaskResult(TaskResult.Status.SKIPPED, Map.of(), "switched off"));
+  }
+
+  @Test
   void theSummaryIsCopied() {
     Map<String, String> summary = new ConcurrentHashMap<>();
     TaskResult result = TaskResult.done(summary);

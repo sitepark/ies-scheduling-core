@@ -41,4 +41,16 @@ public interface TaskRunContext {
   default void progress(long total, long done, @Nullable String info) {
     // ignored unless the run shows its progress
   }
+
+  /**
+   * Reports the background execution of the IES that does the work of a type of the {@link
+   * RunMode#INLINE}, e.g. one with its own parallel operations. The run then shows its progress
+   * and keeps its id. A type of the {@link RunMode#BACKGROUND} already has one and does not call
+   * it.
+   *
+   * @param executionId the id of the background execution
+   */
+  default void executionStarted(String executionId) {
+    // ignored unless the run keeps its execution
+  }
 }

@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -168,6 +169,7 @@ public final class TaskRunner {
           case DONE -> TaskResultStatus.DONE;
           case FAILED -> TaskResultStatus.FAILED;
           case CANCELED -> TaskResultStatus.CANCELED;
+          case SKIPPED -> TaskResultStatus.SKIPPED;
         };
     String error = result.errorIfAny().map(TaskRunner::truncate).orElse(null);
     this.end(task, cause, start, end, status, error);
@@ -221,7 +223,14 @@ public final class TaskRunner {
       return TaskResult.failed("unknown task type " + typeId);
     }
     RunContext context =
-        new RunContext(id, task.name(), task.parameters(), cause, planned, canceled);
+        new RunContext(
+            id,
+            task.name(),
+            task.parameters(),
+            cause,
+            planned,
+            canceled,
+            executionId -> this.history.attached(run.runId(), executionId));
     try {
       if (type.get().runMode() == RunMode.BACKGROUND) {
         return this.background.run(
@@ -266,12 +275,18 @@ public final class TaskRunner {
       Map<String, Object> parameters,
       RunCause cause,
       Instant scheduledFor,
-      AtomicBoolean canceled)
+      AtomicBoolean canceled,
+      Consumer<String> executions)
       implements TaskRunContext {
 
     @Override
     public boolean isCanceled() {
       return this.canceled.get();
+    }
+
+    @Override
+    public void executionStarted(String executionId) {
+      this.executions.accept(executionId);
     }
   }
 }

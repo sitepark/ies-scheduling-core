@@ -226,6 +226,39 @@ class RunScheduledTaskTest {
   }
 
   @Test
+  void anInlineTypeCanReportItsOwnBackgroundExecution() {
+    this.stored(Fixtures.task("7", "recorder", CRON).nextRun(NEXT.plusSeconds(600)).build());
+    this.contexts.execution = "own-execution";
+
+    this.newRun().execute("7");
+    this.jobs.get(0).run();
+
+    assertThat(this.background.runIds).as("nothing handed to the background").isEmpty();
+    assertThat(this.history.runs.get(0).executionId())
+        .as("the run keeps the reported execution")
+        .isEqualTo("own-execution");
+  }
+
+  @Test
+  void aSkippedRunIsNotedAsSkipped() {
+    this.stored(Fixtures.task("7", "recorder", CRON).nextRun(NEXT.plusSeconds(600)).build());
+    this.contexts.skip = "switched off";
+
+    this.newRun().execute("7");
+    this.jobs.get(0).run();
+
+    verify(this.repository)
+        .reschedule(
+            eq("7"),
+            any(),
+            eq(TaskResultStatus.SKIPPED),
+            eq(this.clock.instant()),
+            eq("switched off"));
+    assertThat(this.history.runs.get(0).state()).as("history").isEqualTo(RunState.SKIPPED);
+    assertThat(this.history.runs.get(0).error()).as("reason").isEqualTo("switched off");
+  }
+
+  @Test
   void aRunInTheBackgroundCanBeCanceledByTheScheduling() {
     this.stored(Fixtures.task("7", "recorder", CRON).nextRun(NEXT.plusSeconds(600)).build());
     this.contexts.mode = RunMode.BACKGROUND;
@@ -259,6 +292,8 @@ class RunScheduledTaskTest {
     private CancelTaskRun cancelDuringRun;
     private RecordingHistory history;
     private RunMode mode = RunMode.INLINE;
+    private String execution;
+    private String skip;
 
     @Override
     public String id() {
@@ -273,6 +308,12 @@ class RunScheduledTaskTest {
     @Override
     public TaskResult run(TaskRunContext context) {
       this.contexts.add(context);
+      if (this.execution != null) {
+        context.executionStarted(this.execution);
+      }
+      if (this.skip != null) {
+        return TaskResult.skipped(this.skip);
+      }
       if (this.cancelDuringRun != null) {
         this.cancelDuringRun.execute(this.history.lastStartedId());
         if (context.isCanceled()) {
