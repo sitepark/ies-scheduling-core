@@ -18,8 +18,12 @@ import com.sitepark.ies.scheduling.core.api.TaskParameter;
 import com.sitepark.ies.scheduling.core.api.TaskParameterType;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.exception.EntryActionReadOnlyException;
+import com.sitepark.ies.scheduling.core.domain.exception.InvalidTaskException;
 import com.sitepark.ies.scheduling.core.domain.exception.TaskNotFoundException;
 import com.sitepark.ies.scheduling.core.domain.value.Misfire;
+import com.sitepark.ies.scheduling.core.domain.value.NotificationTarget;
+import com.sitepark.ies.scheduling.core.domain.value.NotifyOn;
+import com.sitepark.ies.scheduling.core.domain.value.TaskNotification;
 import com.sitepark.ies.scheduling.core.domain.value.TaskResultStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
@@ -161,5 +165,36 @@ class UpdateScheduledTaskTest {
 
     assertThatThrownBy(() -> denied.execute("7", changes))
         .isInstanceOf(AccessDeniedException.class);
+  }
+
+  @Test
+  void theNotificationIsReplacedAndChecked() {
+    this.stored(Fixtures.task("7", "import", CRON).build());
+    TaskNotification notification =
+        new TaskNotification(NotifyOn.ALWAYS, List.of(NotificationTarget.email("ops@example.org")));
+
+    this.update.execute("7", Fixtures.task("7", "import", CRON).notification(notification).build());
+    assertThat(this.updated().notification()).as("set").contains(notification);
+
+    ScheduledTask invalid =
+        Fixtures.task("7", "import", CRON)
+            .notification(new TaskNotification(NotifyOn.ALWAYS, List.of()))
+            .build();
+    assertThatThrownBy(() -> this.update.execute("7", invalid))
+        .isInstanceOf(InvalidTaskException.class);
+  }
+
+  @Test
+  void aChangeWithoutNotificationRemovesIt() {
+    this.stored(
+        Fixtures.task("7", "import", CRON)
+            .notification(
+                new TaskNotification(
+                    NotifyOn.ALWAYS, List.of(NotificationTarget.email("ops@example.org"))))
+            .build());
+
+    this.update.execute("7", Fixtures.task("7", "import", CRON).build());
+
+    assertThat(this.updated().notification()).isEmpty();
   }
 }

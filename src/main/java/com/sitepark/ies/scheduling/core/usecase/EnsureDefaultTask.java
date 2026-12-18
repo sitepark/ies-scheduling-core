@@ -70,6 +70,7 @@ public final class EnsureDefaultTask {
                 .parameters(Map.of())
                 .misfire(Misfire.SKIP)
                 .enabled(enabled)
+                .notification(type.defaultNotification().orElse(null))
                 .build());
     return Optional.of(
         this.repository.create(

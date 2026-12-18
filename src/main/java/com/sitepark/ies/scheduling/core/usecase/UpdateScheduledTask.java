@@ -11,7 +11,7 @@ import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Instant;
 
-/** Changes the name, trigger, parameters, misfire and enabled flag of a task. */
+/** Changes the name, trigger, parameters, misfire, enabled flag and notification of a task. */
 public final class UpdateScheduledTask {
 
   private final ScheduledTaskRepository repository;
@@ -34,7 +34,7 @@ public final class UpdateScheduledTask {
   /**
    * Changes a task. The type, key, subject and creator stay. If the trigger changes, the next run
    * follows the new trigger, and a finished one-time task waits for it. A task that runs now keeps
-   * running; the change counts from its next run.
+   * running; the change counts from its next run. A change without a notification removes it.
    *
    * @param id the id of the task
    * @param changes the new values
@@ -58,6 +58,7 @@ public final class UpdateScheduledTask {
             .parameters(changes.parameters())
             .misfire(changes.misfire())
             .enabled(changes.enabled())
+            .notification(changes.notification().orElse(null))
             .build();
     merged = this.preparer.validate(merged);
     if (!task.trigger().equals(changes.trigger())) {

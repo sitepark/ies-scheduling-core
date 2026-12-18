@@ -11,8 +11,13 @@ import org.jspecify.annotations.Nullable;
  * @param status whether the run did its work
  * @param summary a few key values for the list of runs, e.g. the number of imported entries
  * @param error the reason of a failure or of a skipped run, {@code null} for a run that is done
+ * @param report what the run reports for the notification of its task, {@code null} for none
  */
-public record TaskResult(Status status, Map<String, String> summary, @Nullable String error) {
+public record TaskResult(
+    Status status,
+    Map<String, String> summary,
+    @Nullable String error,
+    @Nullable TaskReport report) {
 
   /** Whether the run did its work. */
   public enum Status {
@@ -27,6 +32,11 @@ public record TaskResult(Status status, Map<String, String> summary, @Nullable S
   public TaskResult {
     Objects.requireNonNull(status, "status is null");
     summary = Map.copyOf(Objects.requireNonNull(summary, "summary is null"));
+  }
+
+  /** A result without a report. */
+  public TaskResult(Status status, Map<String, String> summary, @Nullable String error) {
+    this(status, summary, error, null);
   }
 
   /** A run that did its work. */
@@ -56,5 +66,33 @@ public record TaskResult(Status status, Map<String, String> summary, @Nullable S
   /** The reason of a failure or of a skipped run. */
   public Optional<String> errorIfAny() {
     return Optional.ofNullable(this.error);
+  }
+
+  /** The result with a report for the notification of its task. */
+  public TaskResult withReport(TaskReport report) {
+    return new TaskResult(
+        this.status, this.summary, this.error, Objects.requireNonNull(report, "report is null"));
+  }
+
+  /** What the run reports for the notification of its task. */
+  public Optional<TaskReport> reportIfAny() {
+    return Optional.ofNullable(this.report);
+  }
+
+  /**
+   * How the run went: the outcome of its report; without one {@link TaskOutcome#OK} for a run that
+   * is done and {@link TaskOutcome#PROBLEMS} for a failed one. A failed run has problems whatever
+   * its report says.
+   *
+   * @return empty for a run that was canceled or skipped and reports nothing
+   */
+  public Optional<TaskOutcome> outcome() {
+    if (this.status == Status.FAILED) {
+      return Optional.of(TaskOutcome.PROBLEMS);
+    }
+    if (this.report != null) {
+      return Optional.of(this.report.outcome());
+    }
+    return this.status == Status.DONE ? Optional.of(TaskOutcome.OK) : Optional.empty();
   }
 }

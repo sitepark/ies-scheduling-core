@@ -42,7 +42,8 @@ public final class CreateScheduledTask {
    *
    * @return the id of the new task
    * @throws AccessDeniedException if the user may not manage tasks
-   * @throws InvalidTaskException if the task has a key (only the system sets keys) or a blank name
+   * @throws InvalidTaskException if the task has a key (only the system sets keys), a blank
+   *     name or an invalid notification
    * @throws EntryActionReadOnlyException for an entry action
    * @throws InvalidTaskParametersException if the parameters do not match those of the type
    * @throws TaskTypeSingletonException if the type has one task at most and it exists

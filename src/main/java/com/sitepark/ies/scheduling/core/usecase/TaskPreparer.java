@@ -40,7 +40,7 @@ public final class TaskPreparer {
    * Checks the values a user set on a task.
    *
    * @return the task with the defaults of the parameters it does not set
-   * @throws InvalidTaskException if the name is blank
+   * @throws InvalidTaskException if the name is blank or the notification is invalid
    * @throws InvalidTaskParametersException if the parameters do not match those of the type
    * @throws TaskTypeNotFoundException if the type is not registered
    * @throws InvalidTriggerException if the cron expression is invalid
@@ -49,6 +49,7 @@ public final class TaskPreparer {
     if (task.name().isBlank()) {
       throw new InvalidTaskException("the name of a task must not be blank");
     }
+    NotificationCheck.check(task.notification().orElse(null));
     ScheduledTaskType type = this.type(task.type());
     this.nextRun(task.trigger(), Instant.EPOCH);
     return task.toBuilder()

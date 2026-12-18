@@ -2,6 +2,7 @@ package com.sitepark.ies.scheduling.core.domain.entity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.sitepark.ies.scheduling.core.domain.value.Misfire;
+import com.sitepark.ies.scheduling.core.domain.value.TaskNotification;
 import com.sitepark.ies.scheduling.core.domain.value.TaskResultStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskSubject;
@@ -34,6 +35,7 @@ public final class ScheduledTask {
   private final @Nullable Instant lastRunAt;
   private final @Nullable TaskResultStatus lastResult;
   private final @Nullable String lastError;
+  private final @Nullable TaskNotification notification;
 
   private ScheduledTask(Builder builder) {
     this.id = builder.id;
@@ -51,6 +53,7 @@ public final class ScheduledTask {
     this.lastRunAt = builder.lastRunAt;
     this.lastResult = builder.lastResult;
     this.lastError = builder.lastError;
+    this.notification = builder.notification;
   }
 
   public static Builder builder() {
@@ -144,6 +147,12 @@ public final class ScheduledTask {
     return Optional.ofNullable(this.lastError);
   }
 
+  /** Whom the task tells about its runs, empty for nobody. */
+  @JsonProperty
+  public Optional<TaskNotification> notification() {
+    return Optional.ofNullable(this.notification);
+  }
+
   /** Whether the task is repeated. */
   public boolean isRecurring() {
     return this.trigger instanceof TaskTrigger.Cron;
@@ -174,7 +183,8 @@ public final class ScheduledTask {
         this.nextRun,
         this.lastRunAt,
         this.lastResult,
-        this.lastError);
+        this.lastError,
+        this.notification);
   }
 
   @Override
@@ -199,7 +209,8 @@ public final class ScheduledTask {
         && Objects.equals(this.nextRun, other.nextRun)
         && Objects.equals(this.lastRunAt, other.lastRunAt)
         && Objects.equals(this.lastResult, other.lastResult)
-        && Objects.equals(this.lastError, other.lastError);
+        && Objects.equals(this.lastError, other.lastError)
+        && Objects.equals(this.notification, other.notification);
   }
 
   @Override
@@ -235,10 +246,12 @@ public final class ScheduledTask {
         + this.lastResult
         + ", lastError="
         + this.lastError
+        + ", notification="
+        + this.notification
         + "}";
   }
 
-  @SuppressWarnings("PMD.TooManyMethods")
+  @SuppressWarnings({"PMD.TooManyMethods", "PMD.TooManyFields"})
   public static final class Builder {
 
     private @Nullable String id;
@@ -256,6 +269,7 @@ public final class ScheduledTask {
     private @Nullable Instant lastRunAt;
     private @Nullable TaskResultStatus lastResult;
     private @Nullable String lastError;
+    private @Nullable TaskNotification notification;
 
     private Builder() {}
 
@@ -275,6 +289,7 @@ public final class ScheduledTask {
       this.lastRunAt = task.lastRunAt;
       this.lastResult = task.lastResult;
       this.lastError = task.lastError;
+      this.notification = task.notification;
     }
 
     public Builder id(@Nullable String id) {
@@ -350,6 +365,11 @@ public final class ScheduledTask {
 
     public Builder lastError(@Nullable String lastError) {
       this.lastError = lastError;
+      return this;
+    }
+
+    public Builder notification(@Nullable TaskNotification notification) {
+      this.notification = notification;
       return this;
     }
 

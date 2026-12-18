@@ -78,6 +78,7 @@ class ExecuteDueTasksTest {
                 this.nextRunCalculator,
                 this.history,
                 new RecordingBackground(),
+                notice -> {},
                 this.clock),
             this.clock);
     when(this.nextRunCalculator.next(eq(EVERY_TEN_MINUTES), any())).thenReturn(Optional.of(NEXT));
