@@ -64,6 +64,7 @@ final class RecordingHistory implements TaskRunHistory {
               case DONE -> RunState.DONE;
               case FAILED -> RunState.FAILED;
               case CANCELED -> RunState.CANCELED;
+              case SKIPPED -> RunState.SKIPPED;
             },
             result.summary(),
             result.error(),

@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param status whether the run did its work
  * @param summary a few key values for the list of runs, e.g. the number of imported entries
- * @param error the reason of a failure, {@code null} for a run that is done
+ * @param error the reason of a failure or of a skipped run, {@code null} for a run that is done
  */
 public record TaskResult(Status status, Map<String, String> summary, @Nullable String error) {
 
@@ -19,7 +19,9 @@ public record TaskResult(Status status, Map<String, String> summary, @Nullable S
     DONE,
     FAILED,
     /** The run noticed {@link TaskRunContext#isCanceled()} and stopped before it was done. */
-    CANCELED
+    CANCELED,
+    /** The run had nothing to do, e.g. because the function it serves is switched off. */
+    SKIPPED
   }
 
   public TaskResult {
@@ -42,7 +44,16 @@ public record TaskResult(Status status, Map<String, String> summary, @Nullable S
     return new TaskResult(Status.CANCELED, summary, null);
   }
 
-  /** The reason of a failure. */
+  /**
+   * A run that had nothing to do, e.g. because the function it serves is switched off. The list of
+   * runs shows it as skipped with its reason.
+   */
+  public static TaskResult skipped(String reason) {
+    return new TaskResult(
+        Status.SKIPPED, Map.of(), Objects.requireNonNull(reason, "reason is null"));
+  }
+
+  /** The reason of a failure or of a skipped run. */
   public Optional<String> errorIfAny() {
     return Optional.ofNullable(this.error);
   }
