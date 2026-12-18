@@ -82,6 +82,7 @@ class RunScheduledTaskTest {
         Fixtures.calculator(),
         this.history,
         this.background,
+        notice -> {},
         this.clock);
   }
 

@@ -1,5 +1,6 @@
 package com.sitepark.ies.scheduling.core.api;
 
+import com.sitepark.ies.scheduling.core.domain.value.TaskNotification;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,9 @@ import java.util.Optional;
  * at most and how it runs.
  */
 public interface ScheduledTaskType {
+
+  /** The message type of the notification of a type that names none. */
+  String DEFAULT_NOTIFICATION_MESSAGE_TYPE = "scheduled-task-report";
 
   /** The id of the type, stored with each task, e.g. {@code entry-action}. */
   String id();
@@ -47,6 +51,23 @@ public interface ScheduledTaskType {
    */
   default boolean singleton() {
     return true;
+  }
+
+  /**
+   * The notification a task of this type gets when the system creates it with the {@link
+   * #defaultSchedule()}; an administrator changes it later. None by default.
+   */
+  default Optional<TaskNotification> defaultNotification() {
+    return Optional.empty();
+  }
+
+  /**
+   * The message type of the notification of a run, by which a channel chooses its template, e.g.
+   * the e-mail template {@code notification:scheduled-task-report}. Types with a report of their
+   * own, e.g. an import, name their own.
+   */
+  default String notificationMessageType() {
+    return DEFAULT_NOTIFICATION_MESSAGE_TYPE;
   }
 
   /** How the scheduling runs a task of this type; {@link RunMode#INLINE} by default. */

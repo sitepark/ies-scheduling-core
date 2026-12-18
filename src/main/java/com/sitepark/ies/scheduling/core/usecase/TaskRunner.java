@@ -3,16 +3,20 @@ package com.sitepark.ies.scheduling.core.usecase;
 import com.sitepark.ies.scheduling.core.api.RunCause;
 import com.sitepark.ies.scheduling.core.api.RunMode;
 import com.sitepark.ies.scheduling.core.api.ScheduledTaskType;
+import com.sitepark.ies.scheduling.core.api.TaskOutcome;
 import com.sitepark.ies.scheduling.core.api.TaskResult;
 import com.sitepark.ies.scheduling.core.api.TaskRunContext;
 import com.sitepark.ies.scheduling.core.domain.entity.ScheduledTask;
 import com.sitepark.ies.scheduling.core.domain.entity.TaskRun;
 import com.sitepark.ies.scheduling.core.domain.value.Misfire;
+import com.sitepark.ies.scheduling.core.domain.value.TaskNotice;
+import com.sitepark.ies.scheduling.core.domain.value.TaskNotification;
 import com.sitepark.ies.scheduling.core.domain.value.TaskResultStatus;
 import com.sitepark.ies.scheduling.core.domain.value.TaskTrigger;
 import com.sitepark.ies.scheduling.core.port.BackgroundTaskRunner;
 import com.sitepark.ies.scheduling.core.port.NextRunCalculator;
 import com.sitepark.ies.scheduling.core.port.ScheduledTaskRepository;
+import com.sitepark.ies.scheduling.core.port.TaskNotifier;
 import com.sitepark.ies.scheduling.core.port.TaskRunHistory;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -42,7 +46,8 @@ import org.jspecify.annotations.Nullable;
   "PMD.AvoidCatchingGenericException",
   "PMD.TooManyMethods",
   "PMD.DoNotUseThreads",
-  "PMD.CouplingBetweenObjects"
+  "PMD.CouplingBetweenObjects",
+  "PMD.ExcessiveImports"
 })
 public final class TaskRunner {
 
@@ -59,6 +64,7 @@ public final class TaskRunner {
   private final NextRunCalculator nextRunCalculator;
   private final TaskRunHistory history;
   private final BackgroundTaskRunner background;
+  private final TaskNotifier notifier;
   private final Clock clock;
 
   /** The tokens of the claims with running tasks, and how many of their tasks still run. */
@@ -74,12 +80,14 @@ public final class TaskRunner {
       NextRunCalculator nextRunCalculator,
       TaskRunHistory history,
       BackgroundTaskRunner background,
+      TaskNotifier notifier,
       Clock clock) {
     this.repository = repository;
     this.types = types;
     this.nextRunCalculator = nextRunCalculator;
     this.history = history;
     this.background = background;
+    this.notifier = notifier;
     this.clock = clock;
   }
 
@@ -172,15 +180,43 @@ public final class TaskRunner {
           case SKIPPED -> TaskResultStatus.SKIPPED;
         };
     String error = result.errorIfAny().map(TaskRunner::truncate).orElse(null);
-    this.end(task, cause, start, end, status, error);
+    ScheduledTask current = this.end(task, cause, start, end, status, error);
     LOGGER.debug("task {} ended with {}", id, status);
+    this.notify(current, run, result, end);
+  }
+
+  /**
+   * Tells the recipients of the task about the run, if its notification asks for it. A failure is
+   * only logged: the run is over and keeps its result.
+   */
+  private void notify(ScheduledTask task, TaskRun run, TaskResult result, Instant end) {
+    Optional<TaskNotification> notification = task.notification();
+    TaskOutcome outcome = result.outcome().orElse(null);
+    if (notification.isEmpty() || !notification.get().notifyOn().includes(outcome)) {
+      return;
+    }
+    String messageType =
+        this.types
+            .get(task.type())
+            .map(ScheduledTaskType::notificationMessageType)
+            .orElse(ScheduledTaskType.DEFAULT_NOTIFICATION_MESSAGE_TYPE);
+    try {
+      this.notifier.notify(new TaskNotice(task, run, result, outcome, end, messageType));
+    } catch (RuntimeException e) {
+      if (LOGGER.isWarnEnabled()) {
+        LOGGER.warn(
+            "the notification of the run {} of task {} failed", run.runId(), run.taskId(), e);
+      }
+    }
   }
 
   /**
    * Ends the run. The task is read again, because it may have been changed while it ran: the next
    * run follows its trigger as it is now.
+   *
+   * @return the task as it is now
    */
-  private void end(
+  private ScheduledTask end(
       ScheduledTask task,
       RunCause cause,
       Instant start,
@@ -199,6 +235,7 @@ public final class TaskRunner {
     } else {
       this.repository.reschedule(id, keep, status, end, error);
     }
+    return current;
   }
 
   /** Notes a point in time that passed while a scheduled run was busy. */
